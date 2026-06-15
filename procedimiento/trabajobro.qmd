@@ -1,0 +1,199 @@
+---
+title: "Trabajo 4 OPT r análisis"
+author: "Antonia San Juan"
+format: html
+editor: visual
+---
+
+# **“Estado e intervención: Capacidad de acción entorno a la legitimidad del género en la sociedad chilena”**
+
+La siguiente investigación consistira en reconocer el constucto latente de la legitimización de la ciudadanía en torno a la capacidad de acción del Estado comoprotector de derechos hacia el género femenino, entiendiendo la garantización de la democracia como el sufragio, la educación y la generación de políticas con pespectiva de género.
+
+Para esta revisión utilizaremos la base de datos de la Encuesta nacional de derechos humanos, publicada en el año 2022, al igual que el informe final de aquel.
+
+```{r}
+library(tidyverse)
+library(knitr)
+library(sjmisc)
+library(sjPlot)
+library (haven)
+BASE_ENDH <- read_sav("C:/trabajo opt/input/BASE ENDH.sav")
+```
+
+## Selección de variables
+
+Nuestros principales predictores independientes son sexo, edad y zona cuales estan divididas entre rural y urbana.
+
+Estas variables son elejidas debido a que, reconocemos que pueden generar índicadores estadísticamente relevantes, tanto como el espacio geografico como generacional, por lo que nuestra principal hipótesis recae en : La centralidad de las zonas, la edad y la condición de género son los principales razgos de legitmización hacia la protección de los derechos de las mujeres, en referencia a las juventudes femeninas como principales agentes de movilización por la garantía.
+
+Por otro lado, escojemos variables de codigos de preguntas de la encuesta ubicadas en la página número 38 del informe. Estos items fueron metodologicamente elegidos, debido a que consisten en categoria de respuesta tipo escala likert de "en muy de acuerdo", a "muy en desacuerdo":
+
+1.  **P13_d**: Hombres y mujeres son esencialmente iguales y la ley debe resguardar ese principio.
+
+2.  **P13_e:** El Estado debe tomar todas las medidas para eliminar la discriminación contra la mujer.
+
+3.  **P13_f** : El Estado debe garantizar a las mujeres el ejercicio de los derechos humanos en igualdad de condiciones con los hombres.
+
+4.  **P13_g** :El Estado debe garantizar a las mujeres ejercer el derecho a voto,participar en la formulación de políticas públicas y en organizaciones no gubernamentales.
+
+5.  **P13_h**: El Estado debe eliminar la discriminación contra la mujer en el acceso y calidad de la educación.
+
+6.  **P13_i**: El Estado debe eliminar toda discriminación de las mujeres para acceder a un empleo y la mujer debe recibir una remuneración igual a sus pares hombres.
+
+    -En el trabajo número 3 logramos constuir un índice de legitimidad estatl desde los items anteriormente presentados, paraesta investigación trasnformaremos el indice en una variable dicotomica 1/0, ente si a otrogarle legitmidad a la acción estatal y no, para posteriormente presentar la posible desafección existente entre las juventudes femeninas con el sistema.
+
+```{r}
+data_clean <- BASE_ENDH %>% 
+  mutate(
+    P13d = as.numeric(sjlabelled::as_numeric(P13d)),
+    P13e = as.numeric(sjlabelled::as_numeric(P13e)),
+    P13f = as.numeric(sjlabelled::as_numeric(P13f)),
+    P13g = as.numeric(sjlabelled::as_numeric(P13g)),
+    P13h = as.numeric(sjlabelled::as_numeric(P13h)),
+    P13i = as.numeric(sjlabelled::as_numeric(P13i)),
+    SEXO = as_factor(SEXO),
+    ZONA = as_factor(ZONA), 
+    EDAD = as.numeric(EDAD),
+    
+    legitimidad_estado = if_else(P13e %in% c(1, 2), 1, 0)
+  ) %>%
+  filter(!is.na(EDAD))
+
+attr(data_clean$SEXO, "label") <- "Sexo del entrevistado"
+attr(data_clean$EDAD, "label") <- "Edad en años"
+attr(data_clean$ZONA, "label") <- "Zona de residencia"
+attr(data_clean$legitimidad_estado, "label") <- "Exige acción estatal (1=Sí, 0=No)"
+```
+
+### "Análisis descriptivo de medias"
+
+```{r}
+data_clean %>% 
+  select(SEXO, EDAD, ZONA, P13d, P13e, P13f, P13g, P13h, P13i, legitimidad_estado) %>% 
+
+  sjmisc::descr(show = c("label", "range", "mean", "sd", "NA.prc", "n")) %>% 
+  kable(., "markdown")
+```
+
+Nuestra unidad de análisis se concentra en la población que se identifica como masculino y mujer. Descriptivamente nuestra población esta dividida entre zona de residencia rural y urbana, cuál la mayoria se ubica en zona urbana. Por otro lado, la media de nuestra variable independiente continua edad, nos indica que la muestra está prinicpalmente compuesta por adultos jovenes de 42 años, señalando integración institucional, laboral y familiar.
+
+Para el análisis descriptivo de nuestras variables dependientes desde la P13e hasta la P13i, nos indica que la población chilena genera una opinión homogenea cuando se pregunta acerca de la capacidad de agencia del Estado como protector de los derechos de mujeres, estas arrojando aproximadamente 3,15. Consideramos importante mencionar que la variable P13i arroja una media de 3,20, lo cúal a comparación del resto de variables, el ítem laboral recibe más fuerza de aprobación hacia los derechos laborales. En esta muestra, podemos visualizar que el 40% de la población manifiesta alta acción por parte del Estado, mientras que el 60% se posiciona desde el desacuerdo postura nautral.
+
+### "Matriz de correlación entre variables predictoras e items"
+
+```{r}
+#| label: tbl-correlacion
+#| tbl-cap: "Matriz de Correlación Bivariada Extendida (ENDH 2022)"
+#| warning: false
+#| message: false
+data_clean %>% 
+  mutate(
+    SEXO_num = as.numeric(SEXO),
+    ZONA_num = as.numeric(ZONA)
+  ) %>% 
+  select(SEXO_num, EDAD, ZONA_num, P13d, P13e, P13f, P13g, P13h, P13i) %>% 
+  sjPlot::tab_corr(na.deletion = "pairwise", triangle = "lower")
+```
+
+El análisis descriptivo de la matriz de correlaciones, podemos connotar que la correlación entre sexo y edad no es significativa, lo que índica que la edad se distribuye igual entre el grupo de hombres y mujeres.
+
+En la correlación de zona y edad, nos arroja un número negativo pero significativo, de lo que podemos interpretar que enla zona rural contiene habitantes adultos mayores, que la zona urbana. En relación con zona y sexo, podemos que el grupo de hombres y mujeres se distribuye por igual en zona urbana y rural.
+
+Por otro lado, en las varibales independientes P13e hasta P13i, se visualiza alta significancia estadística debido a que, a medida que aumenta la edad, disminuye el acuerdo hacia la acción estatal. A diferencia, los jóvenes suelen tener perspectivas progresivas, donde la mayor significancia estadística se concentra en el item P13h y edad en años. En el caso de la zona, los coeficientes se mantienen postivos, pero es importante destacar el valor -0.007 entre zona y el ítem P13d, donde existe postura nula acerca la igualdad ante la ley.
+
+### "Modelo de regresión Lineal Múltiple MCO"
+
+```{r}
+data_clean <- BASE_ENDH %>% 
+  mutate(
+    SEXO = as_factor(SEXO), 
+    ZONA = as_factor(ZONA),
+    EDAD = as.numeric(EDAD), 
+    P13d = as.numeric(sjlabelled::as_numeric(P13d)),
+    P13e = as.numeric(sjlabelled::as_numeric(P13e)),
+    P13f = as.numeric(sjlabelled::as_numeric(P13f)),
+    P13g = as.numeric(sjlabelled::as_numeric(P13g)),
+    P13h = as.numeric(sjlabelled::as_numeric(P13h)),
+    P13i = as.numeric(sjlabelled::as_numeric(P13i))
+  ) %>% 
+  select(SEXO, EDAD, ZONA, P13d, P13e, P13f, P13g, P13h, P13i) %>% 
+  drop_na()
+
+modelo_lineal <- lm(
+  P13d ~ SEXO + EDAD + ZONA + P13e + P13f + P13g + P13h + P13i, 
+  data = data_clean
+)
+plot_model(
+  modelo_lineal, 
+  show.values = TRUE, 
+  value.offset = .3,
+  title = "Modelo de Regresión Lineal Múltiple" # <- AQUÍ CAMBIAS EL TÍTULO DE ARRIBA
+) +
+  theme_minimal()
+
+```
+
+El objetivo del modelo de regresión lineal es observar como los predictores independientes (sexo, edad y zona, que como la mayoría de la muestra se encuentra en zona urbana, trabajaremos con aquella), afectan nuestro coeficiente P13d "*Hombres y mujeres son esencialmente iguales y la ley debe resguardar ese principio*", como variable pincipal de garantía hacia los derechos de las mujeres, que al agregar los items de percepción dependientes (P13e hasta P13i), comprenderemos el índice latente *legitimizacion estatal* como un fenómeno complejo y múltiple, desde las condiciones estructurales.
+
+El gráfico está dividido por el eje 0, cuál corta la significancia permitiendonos decir que el efecto de la variable puede ser ausente. Como podemos visualizar, los items P13 están hacia la derecha y en azul lo que significa relevancia estadística, mientras que los predictores independientes se ubican en el costado izquiero en rojo, representandose como coeficientes negativos.
+
+Al análizar los predictores como factores sociodemograficos, podemos interpretar que lasmujeres suelen reducir la legitimidad hacia el Estado, demostrando una percepción esceptica ante la eficiencia, mientras que los demás predictores se muestran como constantes, aun que la zona urbana representa significancia al ser demograficamente centralizada, y con mayor integración a las instituciones, tambien suelen posicionarse de forma ambivalente o negativa. SI bien los predictores se muestran homogeneos, podemos decir que no es completamente inexistente y que la legitmización hacia el poder estatal es verdaderamente complejo, si quisieramos agregar más variables.
+
+Para reconocer este problema, análizaremos los items de percepciones hacia las instituciones, que como se visualiza, la mayoria cuenta con una significancia relevante para esta investigación, pero suele mantenerse como normativa homogenea, debido a la dirección positiva. Por otro lado, es relevante mencionar que el item P13e "El Estado debe tomar todas las medidas para eliminar la discriminación contra la mujer", se diferencia en que sube 0,29 puntos más, lo que refleja en la cuidadania valoración hacia sucesos discriminatorios.
+
+### "Modelo de regresión logística múltiple, probabilidades de ocurrencia"
+
+```{r}
+data_clean <- BASE_ENDH %>% 
+  mutate(
+    P13d = as.numeric(sjlabelled::as_numeric(P13d)),
+    P13e = as.numeric(sjlabelled::as_numeric(P13e)),
+    P13f = as.numeric(sjlabelled::as_numeric(P13f)),
+    P13g = as.numeric(sjlabelled::as_numeric(P13g)),
+    P13h = as.numeric(sjlabelled::as_numeric(P13h)),
+    P13i = as.numeric(sjlabelled::as_numeric(P13i)),
+    SEXO = as_factor(SEXO),
+    ZONA = as_factor(ZONA), 
+    EDAD = as.numeric(EDAD),
+    
+    legitimidad_estado = if_else(P13e %in% c(1, 2), 1, 0)
+  ) %>%
+  filter(!is.na(EDAD))
+modelo_logistico <- glm(legitimidad_estado ~ SEXO + EDAD + ZONA, data = data_clean, family = binomial)
+
+tab_model(modelo_lineal, modelo_logistico, 
+          title = "Tabla 1: Modelos de Regresión Lineal y Logística",
+          dv.labels = c("Igualdad ante la Ley", "Exigencia al Estado (Logística)"))
+
+plot_model(
+  modelo_logistico, 
+  show.values = TRUE, 
+  value.offset = .3,
+  title = "Odds Ratios (OR) del Modelo de Regresión Logística"
+) +
+  geom_hline(yintercept = 1, linetype = "dashed", color = "gray") + # Línea de no-efecto para OR
+  theme_minimal()
+
+```
+
+A diferencia del modelo anterior, el modelo de regresión logística nos permitira evaluar la razón de posibilidad (Logs Odds ratio), o probabilidad de ocurrencia entre: otorgar legitmidad al Estado garantizante de derechos hacia las mujeres y no otrogar legitmización hacia la protección estatal en derechos. Para este modelo, utilizamos el constucto latente *"legitmidad estatal",* anteriormente convertida en variable dicotómica.
+
+En el siguiente gráfico podemos observar que los coeficientes para los precitores (sexo, zona y edad), se muestran estadisticamente significativos, ya que por ejemplo en el grupo que se identifica como mujer muestra un OR de 2,87 a comparación del grupo masculino que refiere a un odds ratio de 4,11. Esto demuestra que las mujeres tiene 187% más chances de legitimar al Estado por su acción a diferencia de los hombres que nos da la probabilidad de legitimar al estado en 311% más que las mujeres, lo que demuestra que el género si es un condicionante legitmador que puede demostrarse desde la desafección de un grupo especifico hacia este, debido a la percepción de protección debil o estratificada.
+
+Por otro lado, el ser residente de zona urbana nos arroja un odds ratio de 1.00, lo que desde la inferencia nos indica que la cuidadania se encuentra integrada al sistema por pertenecer a zonas centralizadas.
+
+### "Gráfica de probabilidades log odds, modelo y r2 ajustado"
+
+```{r}
+plot_model(modelo_logistico, type = "pred", terms = c("EDAD", "SEXO")) +
+  labs(
+    title = "Probabilidad Predicha de Exigir Acción Estatal según Edad y Sexo",
+    x = "Edad del Encuestado", 
+    y = "Probabilidad Predicha (0 a 1)"
+  ) +
+  theme_minimal()
+```
+
+Al revisar el gráfico de modelo lineal y el modelo de regresión lineal, logramos observar que ambos apuntan hacia la misma dirección, así el modelo de logaritmo de odds ratio nos confirma que el identificarse como mujer tiene menos probabilidades de legitimar al Estado como validador de derechos desde su capacidad de acción, una diferencia significante que el grupo de hombres dobla el portentaje.
+
+Presentamos el R2 ajustado capaz de explicar casi el 50% de la varianza (46%), demostrando un resutado neutro. Para concluir, el predictor de edad nos otorga un odds ratio de 1,02 lo que significa que a medida que la persona cumple años, la probabilidad de confiar o legitimmar al estado aumenta en un 2%. Por lo que, aceptamos nuestra hipotesis principal en afirmar que las juventudes femeninas chilenas muestran una posición crítica, que al habitar en zonas centralizadas, permiten desarrollar integración a las instituciones como normativa general, pero que a la vez exhiben desconformismo, a diferencia de personas adultas.
